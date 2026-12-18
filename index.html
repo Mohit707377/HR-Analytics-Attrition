@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HR Analytics | Employee Attrition Dashboard</title>
+<style>
+:root{--bg:#f4f7fb;--card:#fff;--ink:#172033;--muted:#718096;--blue:#315efb;--teal:#0f9d91;--red:#e45b6b;--line:#e8edf5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Segoe UI,Arial,sans-serif;color:var(--ink)}
+header{background:linear-gradient(120deg,#15284b,#254b87);color:white;padding:28px max(22px,calc((100% - 1200px)/2))}
+header .tag{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b9c9ef;font-weight:700}
+h1{margin:8px 0 5px;font-size:28px}header p{margin:0;color:#d2def5;font-size:13px}
+main{max-width:1200px;margin:24px auto;padding:0 20px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+select,button{border:1px solid #dce4f0;background:white;padding:10px 13px;border-radius:9px;color:#26334a;font-size:13px}
+button{background:var(--blue);color:white;border:0;font-weight:700;cursor:pointer}
+.status{font-size:12px;color:var(--muted);margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 4px 14px #20385d08}
+.k-label{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.7px}
+.k-value{font-size:27px;font-weight:800;margin:9px 0 4px}.k-sub{font-size:11px;color:var(--muted)}
+.two{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin-bottom:14px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 15px}.chart{min-height:220px}.bar-row{display:grid;grid-template-columns:150px 1fr 52px;gap:10px;align-items:center;margin:14px 0;font-size:12px}
+.track{height:10px;background:#eef2f8;border-radius:20px;overflow:hidden}.fill{height:100%;border-radius:20px;background:var(--blue)}
+.pair{display:flex;justify-content:space-between;font-size:12px;margin:15px 0 7px}.pair b{font-size:12px}
+.meter{height:12px;border-radius:20px;background:#edf1f7;overflow:hidden}.meter span{display:block;height:100%;background:var(--teal)}
+svg{width:100%;height:210px;overflow:visible}.axis{stroke:#e8edf5;stroke-width:1}.svglabel{fill:#718096;font-size:11px}
+.insight{font-size:13px;line-height:1.65;color:#475569}.insight strong{color:#18243a}
+footer{text-align:center;color:#8290a5;font-size:11px;padding:20px}
+.error{background:#fff2f2;color:#9b2635;padding:14px;border-radius:10px;font-size:13px;display:none}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.two,.three{grid-template-columns:1fr}.bar-row{grid-template-columns:115px 1fr 45px}h1{font-size:23px}}
+@media(max-width:430px){.grid{grid-template-columns:1fr 1fr}.k-value{font-size:22px}.card{padding:14px}}
+</style></head>
+<body>
+<header><div class="tag">People Analytics • Portfolio Project</div><h1>HR Analytics & Employee Attrition</h1><p>Workforce overview, employee exits and key attrition drivers</p></header>
+<main>
+<div class="toolbar">
+<select id="dept"><option value="All">All Departments</option></select>
+<select id="overtime"><option value="All">All Overtime Status</option><option>Yes</option><option>No</option></select>
+<select id="gender"><option value="All">All Genders</option><option>Male</option><option>Female</option></select>
+<button id="reset">Reset Filters</button><span class="status" id="status">Loading employee dataset…</span>
+</div>
+<div class="error" id="error"></div>
+<section class="grid">
+<div class="card"><div class="k-label">Total Employees</div><div class="k-value" id="employees">—</div><div class="k-sub">Employees in selected view</div></div>
+<div class="card"><div class="k-label">Employees Left</div><div class="k-value" id="left">—</div><div class="k-sub">Attrition count</div></div>
+<div class="card"><div class="k-label">Attrition Rate</div><div class="k-value" id="rate">—</div><div class="k-sub">Employees left / total employees</div></div>
+<div class="card"><div class="k-label">Avg. Monthly Income</div><div class="k-value" id="income">—</div><div class="k-sub">Average across selected employees</div></div>
+</section>
+<section class="two">
+<div class="card"><h2>Attrition by Department</h2><div class="chart" id="department"></div></div>
+<div class="card"><h2>Attrition by Overtime</h2><div class="chart" id="overtimeChart"></div></div>
+</section>
+<section class="three">
+<div class="card"><h2>Job Satisfaction vs Attrition</h2><div id="satisfaction" class="chart"></div></div>
+<div class="card"><h2>Attrition by Tenure</h2><div id="tenure" class="chart"></div></div>
+<div class="card"><h2>Average Income by Status</h2><div id="incomeStatus" class="chart"></div></div>
+</section>
+<section class="two">
+<div class="card"><h2>Workforce Snapshot</h2><div id="snapshot" class="insight"></div></div>
+<div class="card"><h2>Key Insights</h2><div id="insights" class="insight"></div></div>
+</section>
+</main><footer>HR Analytics portfolio dashboard • Synthetic practice dataset • Built with HTML, CSS & JavaScript</footer>
+<script>
+let rows=[];
+function parseCSV(s){let lines=s.trim().split(/\r?\n/),h=lines.shift().split(",");return lines.map(line=>{let a=line.split(",");let o={};h.forEach((k,i)=>o[k]=a[i]);return o})}
+const num=(r,k)=>Number(r[k])||0, yes=r=>String(r.Attrition).toLowerCase()==="yes";
+const avg=(a)=>a.length?a.reduce((s,v)=>s+v,0)/a.length:0;
+const fmt=n=>Math.round(n).toLocaleString("en-IN");
+function barChart(target,items,formatter=(v)=>v){let max=Math.max(1,...items.map(x=>x.value));document.getElementById(target).innerHTML=items.map(x=>`<div class="bar-row"><span>${x.label}</span><div class="track"><div class="fill" style="width:${Math.max(1,x.value/max*100)}%;background:${x.color||'var(--blue)'}"></div></div><b>${formatter(x.value)}</b></div>`).join("")}
+function render(){
+let d=document.getElementById("dept").value,o=document.getElementById("overtime").value,g=document.getElementById("gender").value;
+let a=rows.filter(r=>(d==="All"||r.Department===d)&&(o==="All"||r.OverTime===o)&&(g==="All"||r.Gender===g));
+let le=a.filter(yes),rate=a.length?le.length/a.length*100:0;
+document.getElementById("employees").textContent=fmt(a.length);document.getElementById("left").textContent=fmt(le.length);
+document.getElementById("rate").textContent=rate.toFixed(1)+"%";document.getElementById("income").textContent="₹"+fmt(avg(a.map(r=>num(r,"MonthlyIncome"))));
+let deps=[...new Set(a.map(r=>r.Department))].map(dep=>{let z=a.filter(r=>r.Department===dep);return {label:dep,value:z.length?z.filter(yes).length/z.length*100:0}}).sort((x,y)=>y.value-x.value);
+barChart("department",deps,v=>v.toFixed(1)+"%");
+let ot=["Yes","No"].map(v=>{let z=a.filter(r=>r.OverTime===v);return {label:"Overtime: "+v,value:z.length?z.filter(yes).length/z.length*100:0,color:v==="Yes"?"var(--red)":"var(--teal)"}});barChart("overtimeChart",ot,v=>v.toFixed(1)+"%");
+let sat=[1,2,3,4].map(v=>{let z=a.filter(r=>num(r,"JobSatisfaction")===v);return {label:"Level "+v,value:z.length?z.filter(yes).length/z.length*100:0}});barChart("satisfaction",sat,v=>v.toFixed(1)+"%");
+let ten=[["0–2 yrs",r=>num(r,"YearsAtCompany")<=2],["3–5 yrs",r=>num(r,"YearsAtCompany")>=3&&num(r,"YearsAtCompany")<=5],["6–10 yrs",r=>num(r,"YearsAtCompany")>=6&&num(r,"YearsAtCompany")<=10],["11+ yrs",r=>num(r,"YearsAtCompany")>=11]].map(([label,f])=>{let z=a.filter(f);return {label,value:z.length?z.filter(yes).length/z.length*100:0}});barChart("tenure",ten,v=>v.toFixed(1)+"%");
+let stayed=a.filter(r=>!yes(r)),incomeLeft=avg(le.map(r=>num(r,"MonthlyIncome"))),incomeStay=avg(stayed.map(r=>num(r,"MonthlyIncome")));
+barChart("incomeStatus",[{label:"Left",value:incomeLeft,color:"var(--red)"},{label:"Stayed",value:incomeStay,color:"var(--teal)"}],v=>"₹"+fmt(v));
+document.getElementById("snapshot").innerHTML=`<div class="pair"><span>Average age</span><b>${avg(a.map(r=>num(r,"Age"))).toFixed(1)} years</b></div><div class="pair"><span>Average tenure</span><b>${avg(a.map(r=>num(r,"YearsAtCompany"))).toFixed(1)} years</b></div><div class="pair"><span>Average job satisfaction</span><b>${avg(a.map(r=>num(r,"JobSatisfaction"))).toFixed(2)} / 4</b></div><div class="pair"><span>Overtime workforce</span><b>${a.length?(a.filter(r=>r.OverTime==="Yes").length/a.length*100).toFixed(1):"0.0"}%</b></div>`;
+let high=deps[0],otYes=ot[0],lowSat=sat.slice().sort((x,y)=>y.value-x.value)[0];
+document.getElementById("insights").innerHTML=`<p>• Highest department attrition: <strong>${high?high.label:"—"} (${high?high.value.toFixed(1):"0"}%)</strong>.</p><p>• Overtime attrition rate: <strong>${otYes.value.toFixed(1)}%</strong>.</p><p>• Highest attrition among satisfaction levels: <strong>${lowSat.label} (${lowSat.value.toFixed(1)}%)</strong>.</p><p>• Income comparison: employees who left averaged <strong>₹${fmt(incomeLeft)}</strong>; employees who stayed averaged <strong>₹${fmt(incomeStay)}</strong>.</p>`;
+document.getElementById("status").textContent=`Showing ${a.length.toLocaleString()} of ${rows.length.toLocaleString()} employees`;
+}
+async function init(){try{let res=await fetch("data/hr_employee_data.csv");if(!res.ok)throw Error("Dataset file not found. Please keep this dashboard in the repository root and the CSV inside data/.");
+rows=parseCSV(await res.text());let deps=[...new Set(rows.map(r=>r.Department))].sort();deps.forEach(v=>{let op=document.createElement("option");op.value=v;op.textContent=v;document.getElementById("dept").appendChild(op)});
+["dept","overtime","gender"].forEach(id=>document.getElementById(id).addEventListener("change",render));document.getElementById("reset").onclick=()=>{["dept","overtime","gender"].forEach(id=>document.getElementById(id).value="All");render()};render()
+}catch(e){document.getElementById("status").textContent="Dataset loading failed";let el=document.getElementById("error");el.style.display="block";el.textContent=e.message+" If opening the HTML locally, run it through GitHub Pages after uploading."}}
+init();
+</script></body></html>
